@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cyberdeck Badge Assessor</title>
+<style>
+  :root {
+    --bg: #0a0c10; --panel: #111318; --border: #1e2330;
+    --accent: #00ff9f; --warn: #ffb800; --danger: #ff3b5c;
+    --info: #4488ff; --muted: #4a5568; --text: #c9d1e0; --code-bg: #0d1017;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'JetBrains Mono','Fira Code',monospace; font-size: 13px; line-height: 1.6; min-height: 100vh; padding: 24px; }
+  h1 { font-size: 18px; color: var(--accent); letter-spacing: .12em; text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 24px; }
+  h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .1em; color: var(--muted); margin-bottom: 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(300px,1fr)); gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(auto-fit,minmax(200px,1fr)); gap: 14px; margin-bottom: 14px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 16px; }
+  .kv { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .kv:last-child { border-bottom: none; }
+  .kv .k { color: var(--muted); } .kv .v { color: var(--text); font-weight: 600; }
+  .score-wrap { text-align: center; padding: 10px 0; }
+  .score-num { font-size: 52px; font-weight: 800; line-height: 1; }
+  .score-sub { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .meter { height: 8px; background: var(--border); border-radius: 4px; margin: 10px 0 4px; overflow: hidden; }
+  .meter-fill { height: 100%; border-radius: 4px; }
+  .verdict { display: inline-block; padding: 5px 12px; border-radius: 4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; margin-top: 8px; }
+  .v-can_run      { background: #00ff9f22; color: #00ff9f; border: 1px solid #00ff9f55; }
+  .v-needs_work   { background: #ffb80022; color: #ffb800; border: 1px solid #ffb80055; }
+  .v-heavy_porting{ background: #ff850022; color: #ff8500; border: 1px solid #ff850055; }
+  .v-cannot_run   { background: #ff3b5c22; color: #ff3b5c; border: 1px solid #ff3b5c55; }
+  .badge { display: inline-block; background: #1e2330; border-radius: 3px; padding: 2px 7px; font-size: 11px; margin: 2px; }
+  .badge.ok   { background:#00ff9f1a; color:#00ff9f; border:1px solid #00ff9f44; }
+  .badge.warn { background:#ffb80018; color:#ffb800; border:1px solid #ffb80044; }
+  .badge.bad  { background:#ff3b5c18; color:#ff3b5c; border:1px solid #ff3b5c44; }
+  ul.gaps { list-style: none; }
+  ul.gaps li { padding: 4px 0; border-bottom: 1px solid var(--border); color: var(--warn); }
+  ul.gaps li::before { content: "▸ "; }
+  ul.gaps li:last-child { border: none; }
+  ul.sugg { list-style: none; }
+  ul.sugg li { padding: 4px 0; border-bottom: 1px solid var(--border); }
+  ul.sugg li::before { content: "→ "; color: var(--accent); }
+  ul.sugg li:last-child { border: none; }
+  .hw-card { border: 1px solid var(--border); border-radius: 4px; padding: 10px; margin-bottom: 8px; }
+  .hw-card:last-child { margin-bottom: 0; }
+  .hw-card .hw-title { font-weight: 700; font-size: 12px; margin-bottom: 4px; }
+  .hw-card .hw-meta  { font-size: 11px; color: var(--muted); }
+  .hw-card .hw-doom  { font-size: 11px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); }
+  .empty { color: var(--muted); font-style: italic; font-size: 12px; }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; color: var(--muted); }
+  input, select { background: var(--code-bg); border: 1px solid var(--border); color: var(--text); padding: 5px 7px; border-radius: 4px; font-family: inherit; font-size: 12px; }
+  input:focus, select:focus { outline: 1px solid var(--accent); }
+  .form-full { grid-column: 1/-1; }
+  .btn { display: inline-block; padding: 7px 14px; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 700; letter-spacing: .06em; border: none; }
+  .btn-full { width: 100%; text-align: center; display: block; }
+  .btn-green { background: #00ff9f1a; border: 1px solid var(--accent); color: var(--accent); }
+  .btn-green:hover { background: #00ff9f2a; }
+  .btn-blue  { background: #4488ff1a; border: 1px solid var(--info);   color: var(--info); }
+  .btn-blue:hover  { background: #4488ff2a; }
+  .btn-red   { background: #ff3b5c1a; border: 1px solid var(--danger); color: var(--danger); }
+  .btn-red:hover   { background: #ff3b5c2a; }
+  .btn-yellow{ background: #ffb80018; border: 1px solid var(--warn);   color: var(--warn); }
+  .btn-yellow:hover{ background: #ffb80030; }
+  .btn:disabled { opacity: .35; cursor: not-allowed; }
+  #status, #probeStatus, #scanStatus { font-size: 11px; margin-top: 6px; min-height: 14px; }
+  .ok  { color: var(--accent); } .err { color: var(--danger); } .info { color: var(--info); }
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 4px; padding: 10px; font-size: 11px; overflow-x: auto; white-space: pre-wrap; color: #7ecfff; max-height: 220px; overflow-y: auto; }
+  .ts { color: var(--muted); font-size: 10px; margin-bottom: 6px; }
+  /* Deploy progress */
+  #deployPanel { display: none; }
+  #deployPanel.active { display: block; }
+  #deployLog { background: #000; border: 1px solid #1e2330; border-radius: 4px; padding: 10px; height: 200px; overflow-y: auto; font-size: 11px; color: #7ecfff; white-space: pre-wrap; }
+  .deploy-meter { height: 6px; background: var(--border); border-radius: 3px; margin: 8px 0 4px; overflow: hidden; }
+  .deploy-fill  { height: 100%; background: var(--info); border-radius: 3px; transition: width .4s ease; }
+  /* Confirm modal */
+  .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; z-index: 100; display: none; }
+  .modal-bg.open { display: flex; }
+  .modal { background: var(--panel); border: 1px solid var(--danger); border-radius: 8px; padding: 24px; max-width: 420px; width: 90%; }
+  .modal h3 { color: var(--danger); font-size: 15px; margin-bottom: 12px; }
+  .modal p  { font-size: 12px; color: var(--text); margin-bottom: 16px; line-height: 1.7; }
+  .modal .row { display: flex; gap: 10px; }
+</style>
+</head>
+<body>
+<h1>⚡ Cyberdeck Badge Assessor</h1>
+
+{% if result %}
+{% set spec = result.spec %}
+{% set doom = result.doom %}
+{% set hw = spec.hardware_scan or {} %}
+{% set displays = hw.displays or [] %}
+{% set inputs = hw.inputs or [] %}
+{% set disp_doom = hw.display_doom or {} %}
+{% set inp_doom = hw.input_doom or {} %}
+{% set score = doom.score %}
+{% if doom.verdict == 'can_run' %}{% set fc = '#00ff9f' %}
+{% elif doom.verdict == 'needs_work' %}{% set fc = '#ffb800' %}
+{% elif doom.verdict == 'heavy_porting' %}{% set fc = '#ff8500' %}
+{% else %}{% set fc = '#ff3b5c' %}{% endif %}
+<p class="ts">Last assessment: {{ result.timestamp }} UTC &nbsp;|&nbsp; Scan method: {{ hw.scan_method or 'none' }}</p>
+
+<div class="grid">
+  <!-- Spec -->
+  <div class="panel">
+    <h2>Hardware Spec</h2>
+    <div class="kv"><span class="k">MCU / Platform</span><span class="v">{{ spec.mcu or '—' }}</span></div>
+    <div class="kv"><span class="k">Runtime</span><span class="v">{{ spec.detected_runtime or '—' }}</span></div>
+    <div class="kv"><span class="k">CPU</span><span class="v">{{ spec.mhz or '?' }} MHz / {{ spec.bits or '?' }}-bit</span></div>
+    <div class="kv"><span class="k">RAM</span><span class="v">{{ spec.ram_kb or '?' }} KB{% if spec.psram_kb %} + {{ spec.psram_kb }} KB PSRAM{% endif %}</span></div>
+    <div class="kv"><span class="k">Effective RAM</span><span class="v">{{ doom.effective_ram_kb }} KB</span></div>
+    <div class="kv"><span class="k">Flash</span><span class="v">{{ spec.flash_kb or '?' }} KB</span></div>
+    <div class="kv"><span class="k">Source</span><span class="v">{{ spec.source or '?' }}</span></div>
+    {% if hw.board_name %}<div class="kv"><span class="k">Board</span><span class="v">{{ hw.board_name }}</span></div>{% endif %}
+  </div>
+
+  <!-- DOOM Score -->
+  <div class="panel" style="text-align:center;">
+    <h2>DOOM Assessment</h2>
+    <div class="score-wrap">
+      <div class="score-num" style="color:{{ fc }}">{{ score }}</div>
+      <div class="score-sub">out of 100</div>
+      <div class="meter"><div class="meter-fill" style="width:{{ score }}%;background:{{ fc }};"></div></div>
+      <span class="verdict v-{{ doom.verdict }}">
+        {% if doom.verdict == 'can_run' %}✅ Can Run DOOM
+        {% elif doom.verdict == 'needs_work' %}⚠️ Needs Changes
+        {% elif doom.verdict == 'heavy_porting' %}🔧 Heavy Porting
+        {% else %}❌ Cannot Run DOOM{% endif %}
+      </span>
+    </div>
+    {% if doom.recommended_port %}<p style="margin-top:10px;font-size:11px;color:var(--muted);">Port: <span style="color:var(--text)">{{ doom.recommended_port }}</span></p>{% endif %}
+    <!-- Quick display/input badges -->
+    <div style="margin-top:12px;">
+      {% if disp_doom.playable %}
+        <span class="badge ok">Display ✓</span>
+      {% elif displays %}
+        <span class="badge warn">Display ⚠</span>
+      {% else %}
+        <span class="badge bad">No Display</span>
+      {% endif %}
+      {% if inp_doom.viable %}
+        <span class="badge ok">Input ✓</span>
+      {% else %}
+        <span class="badge bad">No Input</span>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Display + Input hardware row -->
+<div class="grid">
+  <div class="panel">
+    <h2>Display Hardware</h2>
+    {% if displays %}
+      {% for d in displays %}
+      <div class="hw-card">
+        <div class="hw-title">{{ d.name }}</div>
+        <div class="hw-meta">{{ d.width }}×{{ d.height }} &nbsp;·&nbsp; {{ 'Color' if d.color else 'Mono' }} &nbsp;·&nbsp; {{ d.interface }}</div>
+        <div class="hw-doom">
+          {% if disp_doom.playable %}<span style="color:var(--accent)">✅</span>{% else %}<span style="color:var(--danger)">❌</span>{% endif %}
+          {{ disp_doom.reason or d.note }}
+        </div>
+      </div>
+      {% endfor %}
+    {% else %}
+      <p class="empty">No display detected. Run a hardware scan or submit display info manually.</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Input Hardware</h2>
+    {% if inputs %}
+      {% for i in inputs %}
+      <div class="hw-card">
+        <div class="hw-title">{{ i.name }}</div>
+        <div class="hw-meta">{{ i.input_type }} &nbsp;·&nbsp; {{ i.interface }}{% if i.address %} &nbsp;·&nbsp; {{ i.address }}{% endif %}</div>
+        {% if i.note %}<div class="hw-doom" style="color:var(--muted)">{{ i.note }}</div>{% endif %}
+      </div>
+      {% endfor %}
+      <div style="margin-top:8px;font-size:11px;">
+        {% if inp_doom.viable %}
+          <span style="color:var(--accent)">✅</span> {{ inp_doom.note }}
+        {% else %}
+          <span style="color:var(--danger)">❌</span> {{ inp_doom.note }}
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="empty">No input devices detected. Connect USB HID, wire GPIO buttons, or pair BLE gamepad.</p>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Gaps + Suggestions -->
+<div class="grid">
+  <div class="panel">
+    <h2>Gaps</h2>
+    {% if doom.gaps %}
+      <ul class="gaps">{% for g in doom.gaps %}<li>{{ g }}</li>{% endfor %}</ul>
+    {% else %}
+      <p class="empty">No gaps — device meets DOOM requirements.</p>
+    {% endif %}
+  </div>
+  <div class="panel">
+    <h2>What To Do</h2>
+    {% if doom.suggestions %}
+      <ul class="sugg">{% for s in doom.suggestions %}<li>{{ s }}</li>{% endfor %}</ul>
+    {% else %}
+      <p class="empty">No changes needed — deploy DOOM and enjoy!</p>
+    {% endif %}
+    {% if doom.known_notes %}<p style="margin-top:8px;color:#7ecfff;font-size:11px;">ℹ️ {{ doom.known_notes }}</p>{% endif %}
+  </div>
+</div>
+
+<!-- Deploy section -->
+<div class="panel" style="margin-bottom:14px;">
+  <h2>Deploy DOOM</h2>
+  <div style="display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;">
+    <div style="flex:1;min-width:200px;">
+      <label>Serial port (for flashing)<input id="deployPort" placeholder="/dev/ttyUSB0"></label>
+    </div>
+    <div style="flex:0 0 auto;display:flex;align-items:flex-end;gap:8px;padding-bottom:0;">
+      <button class="btn btn-yellow" id="btnScan" onclick="triggerScan()">⚡ Scan Hardware</button>
+      <button class="btn {% if doom.verdict == 'cannot_run' %}btn-red{% else %}btn-green{% endif %}"
+              id="btnDeploy"
+              {% if doom.verdict == 'cannot_run' %}disabled title="Device cannot run DOOM"{% endif %}
+              onclick="openDeployModal()">
+        🔥 Deploy DOOM
+      </button>
+    </div>
+  </div>
+  <div id="scanStatus" class="info"></div>
+
+  <!-- Deploy progress panel -->
+  <div id="deployPanel" style="margin-top:14px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <h2 style="margin:0;">Deploy Progress</h2>
+      <span id="deployStage" style="font-size:11px;color:var(--muted);">—</span>
+    </div>
+    <div class="deploy-meter"><div class="deploy-fill" id="deployFill" style="width:0%"></div></div>
+    <div id="deployLog"></div>
+  </div>
+</div>
+
+{% else %}
+<div class="panel" style="margin-bottom:14px;">
+  <p class="empty">No assessment yet. Submit device specs below or trigger a UART probe.</p>
+</div>
+{% endif %}
+
+<!-- Controls row -->
+<div class="grid">
+  <!-- WiFi form -->
+  <div class="panel">
+    <h2>Submit Device Spec (WiFi)</h2>
+    <form id="specForm">
+      <label>MCU / Platform<input name="mcu" placeholder="e.g. ESP32-S3"></label>
+      <label>CPU MHz<input name="mhz" type="number" placeholder="240"></label>
+      <label>CPU Bits<select name="bits">
+        <option value="">Unknown</option>
+        <option value="8">8-bit</option>
+        <option value="16">16-bit</option>
+        <option value="32">32-bit</option>
+        <option value="64">64-bit</option>
+      </select></label>
+      <label>RAM KB<input name="ram_kb" type="number" placeholder="512"></label>
+      <label>PSRAM KB<input name="psram_kb" type="number" placeholder="0"></label>
+      <label>Flash KB<input name="flash_kb" type="number" placeholder="4096"></label>
+      <label class="form-full">Display<input name="display" placeholder="e.g. ILI9341 320x240 SPI"></label>
+      <label class="form-full">Input devices<input name="inputs_raw" placeholder="e.g. 4 buttons, USB keyboard"></label>
+      <button type="submit" class="btn btn-green btn-full form-full">▶ ASSESS</button>
+    </form>
+    <div id="status"></div>
+  </div>
+
+  <!-- UART probe + curl examples -->
+  <div class="panel">
+    <h2>Trigger UART Probe</h2>
+    <label style="display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);margin-bottom:8px;">
+      Serial port (blank = auto-scan)<input id="probePort" placeholder="/dev/ttyUSB0">
+    </label>
+    <label style="display:flex;flex-direction:column;gap:3px;font-size:11px;color:var(--muted);margin-bottom:10px;">
+      Baud rate<select id="probeBaud">
+        <option value="115200">115200</option>
+        <option value="9600">9600</option>
+        <option value="57600">57600</option>
+        <option value="38400">38400</option>
+      </select>
+    </label>
+    <button class="btn btn-blue btn-full" onclick="triggerProbe()">⚡ PROBE UART</button>
+    <div id="probeStatus"></div>
+
+    <div style="margin-top:16px;">
+      <h2>WiFi submit example</h2>
+      <pre>curl -X POST http://{{ request.host }}/submit \
+  -H 'Content-Type: application/json' \
+  -d '{
+  "mcu": "ESP32-S3",
+  "mhz": 240,
+  "bits": 32,
+  "ram_kb": 512,
+  "psram_kb": 8192,
+  "flash_kb": 8192,
+  "display": "ILI9341 320x240 SPI",
+  "button_count": 4
+}'</pre>
+    </div>
+  </div>
+</div>
+
+<!-- Deploy confirm modal -->
+<div class="modal-bg" id="confirmModal">
+  <div class="modal">
+    <h3>⚠️ Confirm DOOM Flash</h3>
+    <p>
+      This will flash <strong id="modalPort">/dev/ttyUSB0</strong> with a DOOM binary
+      and download a FreeDOOM WAD (~40 MB).<br><br>
+      The device will be <strong style="color:var(--danger)">erased and reflashed</strong>.
+      Any existing firmware will be overwritten.<br><br>
+      Only proceed if you own or have permission to modify this device.
+    </p>
+    <div class="row">
+      <button class="btn btn-red" style="flex:1" onclick="confirmDeploy()">🔥 Flash DOOM</button>
+      <button class="btn btn-blue" style="flex:1" onclick="closeModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let deployPoll = null;
+
+/* ── Submit spec form ───────────────────────────────────────────── */
+document.getElementById("specForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const fd = new FormData(e.target);
+  const spec = {};
+  fd.forEach((v, k) => {
+    if (!v) return;
+    if (k === "inputs_raw") {
+      spec.inputs = [{ name: v, input_type: "hardware", interface: "reported", note: v }];
+    } else if (!isNaN(v) && k !== "mcu" && k !== "display") {
+      spec[k] = Number(v);
+    } else {
+      spec[k] = v;
+    }
+  });
+  spec.source = "wifi_form";
+  const st = document.getElementById("status");
+  st.textContent = "Assessing…"; st.className = "info";
+  try {
+    const r = await fetch("/submit", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(spec) });
+    if (r.ok) { st.textContent = "✓ Complete — reloading…"; st.className = "ok"; setTimeout(() => location.reload(), 1200); }
+    else { const e = await r.json(); st.textContent = "✗ " + (e.error || r.statusText); st.className = "err"; }
+  } catch(ex) { st.textContent = "✗ " + ex.message; st.className = "err"; }
+});
+
+/* ── UART probe ─────────────────────────────────────────────────── */
+async function triggerProbe() {
+  const port = document.getElementById("probePort").value;
+  const baud = document.getElementById("probeBaud").value;
+  const st = document.getElementById("probeStatus");
+  st.textContent = "Probing… (may take 20–40s)"; st.className = "info";
+  const body = { baud: Number(baud) };
+  if (port) body.port = port;
+  try {
+    const r = await fetch("/probe", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    if (r.ok) { st.textContent = "✓ Probe started — reloading in 25s…"; st.className = "ok"; setTimeout(() => location.reload(), 25000); }
+    else { st.textContent = "✗ Failed to start probe"; st.className = "err"; }
+  } catch(ex) { st.textContent = "✗ " + ex.message; st.className = "err"; }
+}
+
+/* ── Hardware scan ──────────────────────────────────────────────── */
+async function triggerScan() {
+  const port = document.getElementById("deployPort").value;
+  const st = document.getElementById("scanStatus");
+  st.textContent = "Running hardware scan…"; st.className = "info";
+  const body = {};
+  if (port) body.port = port;
+  try {
+    const r = await fetch("/scan", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(body) });
+    if (r.ok) { st.textContent = "✓ Scan started — reloading in 20s…"; st.className = "ok"; setTimeout(() => location.reload(), 20000); }
+    else { st.textContent = "✗ Scan failed"; st.className = "err"; }
+  } catch(ex) { st.textContent = "✗ " + ex.message; st.className = "err"; }
+}
+
+/* ── Deploy modal ───────────────────────────────────────────────── */
+function openDeployModal() {
+  const port = document.getElementById("deployPort").value || "/dev/ttyUSB0";
+  document.getElementById("modalPort").textContent = port;
+  document.getElementById("confirmModal").classList.add("open");
+}
+function closeModal() {
+  document.getElementById("confirmModal").classList.remove("open");
+}
+async function confirmDeploy() {
+  closeModal();
+  const port = document.getElementById("deployPort").value || "/dev/ttyUSB0";
+  document.getElementById("deployPanel").classList.add("active");
+  document.getElementById("btnDeploy").disabled = true;
+  const logEl  = document.getElementById("deployLog");
+  const fillEl = document.getElementById("deployFill");
+  const stageEl = document.getElementById("deployStage");
+  logEl.textContent = "";
+
+  try {
+    const r = await fetch("/deploy", {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({ port, confirmed: true })
+    });
+    if (!r.ok) {
+      const e = await r.json();
+      logEl.textContent += "[ERR] " + (e.error || r.statusText) + "\n";
+      document.getElementById("btnDeploy").disabled = false;
+      return;
+    }
+  } catch(ex) {
+    logEl.textContent += "[ERR] " + ex.message + "\n";
+    document.getElementById("btnDeploy").disabled = false;
+    return;
+  }
+
+  // Poll for progress
+  deployPoll = setInterval(async () => {
+    try {
+      const r = await fetch("/deploy/status");
+      const data = await r.json();
+      fillEl.style.width = data.pct + "%";
+      stageEl.textContent = data.stage + " " + data.pct + "%";
+      logEl.textContent = (data.log_lines || []).join("\n");
+      logEl.scrollTop = logEl.scrollHeight;
+      if (data.stage === "done" || data.stage === "error") {
+        clearInterval(deployPoll);
+        document.getElementById("btnDeploy").disabled = false;
+        if (data.stage === "done") {
+          fillEl.style.background = "var(--accent)";
+          setTimeout(() => location.reload(), 3000);
+        } else {
+          fillEl.style.background = "var(--danger)";
+        }
+      }
+    } catch(ex) {}
+  }, 1500);
+}
+</script>
+</body>
+</html>
